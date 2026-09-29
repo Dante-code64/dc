@@ -1989,9 +1989,9 @@
 
     <h2 id="login-modal-title" style="color: var(--gold2); margin-bottom: 20px; font-family:'Cinzel',serif">Entrar no Crydan</h2>
 
-    <p id="login-forgot-hint" style="display:none; font-size: 12px; color: var(--text3); margin-bottom: 10px;">Digite seu e-mail e enviaremos um link para você criar uma senha nova.</p>
+    <p id="login-forgot-hint" style="display:none; font-size: 12px; color: var(--text3); margin-bottom: 10px;">Digite seu e-mail (ou @usuario) e enviaremos um link para você criar uma senha nova.</p>
 
-    <input type="email" id="login-email" placeholder="Seu e-mail" class="form-input" style="margin: 6px 0">
+    <input type="text" autocapitalize="none" autocomplete="username" id="login-email" placeholder="Seu e-mail ou @usuario" class="form-input" style="margin: 6px 0">
     <div class="pw-wrap" style="margin: 6px 0">
       <input type="password" id="login-password" placeholder="Sua senha" class="form-input" style="margin:0">
       <button type="button" class="pw-toggle" onclick="togglePwVisibility('login-password', this)" aria-label="Mostrar senha">👁️</button>
