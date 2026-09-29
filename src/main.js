@@ -8896,6 +8896,7 @@ function applyAuthModeUI() {
   const forgotHint = document.getElementById('login-forgot-hint');
   const forgotRow = document.getElementById('forgot-password-row');
   const signupRow = document.getElementById('toggle-signup-row');
+  const loginInput = document.getElementById('login-email');
   msg.innerText = '';
 
   if (authMode === 'login') {
@@ -8907,6 +8908,7 @@ function applyAuthModeUI() {
     forgotHint.style.display = 'none';
     forgotRow.style.display = 'block';
     signupRow.style.display = 'block';
+    if (loginInput) loginInput.placeholder = 'Seu e-mail ou @usuario';
   } else if (authMode === 'signup') {
     title.innerText = 'Criar Nova Conta';
     btn.innerText = 'CADASTRAR';
@@ -8916,6 +8918,7 @@ function applyAuthModeUI() {
     forgotHint.style.display = 'none';
     forgotRow.style.display = 'none';
     signupRow.style.display = 'block';
+    if (loginInput) loginInput.placeholder = 'Seu e-mail';
   } else {
     title.innerText = 'Recuperar Senha';
     btn.innerText = 'ENVIAR LINK DE RECUPERAÇÃO';
@@ -8965,27 +8968,54 @@ async function signInWithOAuth(provider) {
   }
 }
 
+// ── Login por @usuario — a tela de entrada aceita e-mail OU @usuario no
+// mesmo campo. profiles.username é público mas o e-mail não; essa função
+// resolve o @usuario pra um e-mail (via RPC get_email_by_username) só na
+// hora de logar. Se não parecer @usuario, ou se não achar nada, devolve o
+// valor original sem alterar — o próprio Supabase recusa com a mensagem
+// padrão de credenciais inválidas, sem revelar se o @usuario existe ou não.
+function looksLikeEmail(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+}
+async function resolveLoginEmail(rawInput) {
+  const v = rawInput.trim();
+  if (looksLikeEmail(v)) return v;
+  const username = v.replace(/^@/, '');
+  if (!USERNAME_REGEX.test(username)) return v;
+  try {
+    const { data, error } = await supabase.rpc('get_email_by_username', { p_username: username });
+    if (error) throw error;
+    return data || v;
+  } catch (e) {
+    console.error('Erro ao resolver @usuario no login', e);
+    return v;
+  }
+}
+
 async function handleAuth() {
   if (authMode === 'forgot') { return handleForgotPassword(); }
 
-  const email = document.getElementById('login-email').value.trim();
+  const loginInput = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
   const msg = document.getElementById('login-msg');
 
-  if (!email || !password) { msg.style.color = 'var(--red)'; msg.innerText = 'Preencha e-mail e senha!'; return; }
+  if (!loginInput || !password) { msg.style.color = 'var(--red)'; msg.innerText = 'Preencha e-mail (ou @usuario) e senha!'; return; }
   if (password.length < 6) { msg.style.color = 'var(--red)'; msg.innerText = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
   if (authMode === 'signup') {
+    if (!looksLikeEmail(loginInput)) { msg.style.color = 'var(--red)'; msg.innerText = 'Pra criar conta, digite um e-mail válido (o @usuario você escolhe depois).'; return; }
     const passwordConfirm = document.getElementById('login-password-confirm').value;
     if (!passwordConfirm) { msg.style.color = 'var(--red)'; msg.innerText = 'Confirme sua senha.'; return; }
     if (password !== passwordConfirm) { msg.style.color = 'var(--red)'; msg.innerText = 'As senhas não coincidem.'; return; }
     // Cadastro não finaliza direto — primeiro precisa aceitar os
     // Termos de Uso e a Política de Privacidade (etapa obrigatória).
-    openTermsAcceptanceModal(email, password);
+    openTermsAcceptanceModal(loginInput, password);
     return;
   }
 
   msg.style.color = 'var(--text2)';
   msg.innerText = 'Carregando...';
+
+  const email = await resolveLoginEmail(loginInput);
 
   let result;
   try {
@@ -9140,13 +9170,15 @@ async function confirmSignupWithTerms(email, password) {
 }
 
 async function handleForgotPassword() {
-  const email = document.getElementById('login-email').value.trim();
+  const loginInput = document.getElementById('login-email').value.trim();
   const msg = document.getElementById('login-msg');
 
-  if (!email) { msg.style.color = 'var(--red)'; msg.innerText = 'Digite seu e-mail primeiro!'; return; }
+  if (!loginInput) { msg.style.color = 'var(--red)'; msg.innerText = 'Digite seu e-mail (ou @usuario) primeiro!'; return; }
 
   msg.style.color = 'var(--text2)';
   msg.innerText = 'Enviando...';
+
+  const email = await resolveLoginEmail(loginInput);
 
   const redirectTo = window.location.origin + window.location.pathname;
   let error;
