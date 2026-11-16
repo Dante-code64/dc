@@ -173,4 +173,32 @@
       });
     };
   }
+
+  /* ================= 3) REDE DE SEGURANÇA =================
+   * Se o app exibir o erro cru do servidor (ex.: "Não foi possível enviar: RATE_LIMIT_MENSAGENS"),
+   * esconde esse aviso e mostra o nosso. Funciona mesmo se este script carregar depois do Supabase. */
+  function vigiarErros() {
+    var obs = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var add = muts[i].addedNodes;
+        for (var j = 0; j < add.length; j++) {
+          var n = add[j];
+          var el = n.nodeType === 3 ? n.parentNode : (n.nodeType === 1 ? n : null);
+          if (!el || (el.closest && el.closest('#cn-spam-overlay'))) continue;
+          var txt = el.textContent || '';
+          if (txt.length > 300) continue;   // ignora contêineres grandes (listas de chat etc.)
+          if (txt.indexOf('RATE_LIMIT_MENSAGENS') !== -1) {
+            el.style.display = 'none';
+            aviso(TEXTO_MENSAGENS);
+          } else if (txt.indexOf('RATE_LIMIT_POSTS') !== -1) {
+            el.style.display = 'none';
+            aviso(TEXTO_POSTS);
+          }
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) vigiarErros();
+  else document.addEventListener('DOMContentLoaded', vigiarErros);
 })();
